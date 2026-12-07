@@ -58,6 +58,13 @@ function liveSeconds(state) {
     return Math.max(0, Math.ceil(syncedLeft - (Date.now() - syncedAt) / 1000));
 }
 
+function formatClock(seconds) {
+    const safe = Math.max(0, seconds);
+    const minutes = Math.floor(safe / 60);
+    const rest = safe % 60;
+    return `${minutes}:${String(rest).padStart(2, '0')}`;
+}
+
 function render(state) {
     lastState = state;
     syncedAt = Date.now();
@@ -95,7 +102,7 @@ function paintGate() {
     const code = (params.get('kod') || '').toUpperCase();
     app.append(
         el('header', { class: 'top' }, [el('h1', { class: 'wordmark', text: 'İsim Şehir' })]),
-        el('section', { class: 'stage' }, [
+        el('section', { class: 'stage is-gate' }, [
             disc('Ş', 1, false),
             el('p', { class: 'meta', text: 'Aynı harf, altı kutu, bir masa.' }),
         ]),
@@ -150,12 +157,13 @@ function paintPlay(state) {
     app.append(
         header(state),
         el('section', { class: 'stage is-play' }, [
-            disc(state.room.letter || '?', seconds / state.room.roundSeconds, seconds <= 10),
-            el('p', { class: 'timer', 'data-timer': true, text: `${seconds} sn` }),
-            el('p', { class: 'phase', text: `Tur ${state.room.roundNumber} · oda ${state.room.code}` }),
+            disc(state.room.letter || '?', seconds / state.room.roundSeconds, seconds <= 20),
+            el('div', { class: 'play-readout' }, [
+                el('p', { class: 'timer', 'data-timer': true, text: formatClock(seconds) }),
+                el('p', { class: 'phase', text: `Tur ${state.room.roundNumber} · ${state.room.code}` }),
+            ]),
         ]),
         el('div', { class: 'fields' }, CATEGORIES.map(([key, label]) => field(state, key, label))),
-        el('p', { class: 'hint', text: 'Cevap bu harfle başlamalı. Süre bitince kutular kilitlenir.' }),
         el('div', { class: 'actions is-dock' }, [
             el('button', { class: 'btn btn--coral', type: 'button', text: 'Dur', onclick: onStop }),
         ])
@@ -167,7 +175,7 @@ function paintScore(state) {
     const seconds = 0;
     app.append(
         header(state),
-        el('section', { class: 'stage' }, [
+        el('section', { class: 'stage is-score' }, [
             disc(state.room.letter || '?', seconds, false),
             el('p', { class: 'phase', 'data-phase': true, text: phaseText(state) }),
         ]),
@@ -307,11 +315,11 @@ function paintClock(state) {
     const seconds = liveSeconds(state);
     const timer = app.querySelector('[data-timer]');
     const arc = app.querySelector('[data-arc]');
-    if (timer) timer.textContent = `${seconds} sn`;
+    if (timer) timer.textContent = formatClock(seconds);
     if (arc) {
         const progress = state.room.roundSeconds ? seconds / state.room.roundSeconds : 0;
         arc.style.setProperty('--p', String(Math.max(0, Math.min(1, progress))));
-        arc.classList.toggle('is-late', seconds <= 10);
+        arc.classList.toggle('is-late', seconds <= 20);
     }
     if (seconds <= 0 && nudgedRound !== state.room.roundNumber) {
         nudgedRound = state.room.roundNumber;

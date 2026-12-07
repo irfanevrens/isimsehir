@@ -12,7 +12,7 @@ return [
         'user' => getenv('ISIMSEHIR_MYSQL_USER') ?: 'isimsehir',
         'pass' => getenv('ISIMSEHIR_MYSQL_PASSWORD') ?: '',
     ],
-    'round_seconds' => 60,
+    'round_seconds' => 120,
     'max_rounds' => 10,
     'min_players' => 2,
     'max_players' => 12,
