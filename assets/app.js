@@ -192,15 +192,20 @@ function disc(letter, progress, late) {
 }
 
 function field(state, key, label) {
+    const locked = Boolean(state.myReady);
     const input = el('input', {
         type: 'text',
         maxlength: '40',
         value: state.myAnswers[key] || '',
         autocomplete: 'off',
         'aria-label': label,
+        readOnly: locked,
+        disabled: locked,
     });
-    input.addEventListener('input', () => scheduleSave(key, input.value));
-    return el('label', { class: 'field' }, [el('span', { text: label }), input]);
+    if (!locked) {
+        input.addEventListener('input', () => scheduleSave(key, input.value));
+    }
+    return el('label', { class: locked ? 'field is-locked' : 'field' }, [el('span', { text: label }), input]);
 }
 
 function lobbyActions(state, active) {
@@ -410,6 +415,12 @@ function patchPlayReady(state) {
         button.disabled = Boolean(state.myReady);
         button.textContent = state.myReady ? 'Bitti işaretlendi' : 'Bitti';
     }
+    const locked = Boolean(state.myReady);
+    app.querySelectorAll('.fields .field input').forEach((input) => {
+        input.disabled = locked;
+        input.readOnly = locked;
+        input.closest('.field')?.classList.toggle('is-locked', locked);
+    });
 }
 
 function paintClock(state) {
@@ -430,6 +441,7 @@ function paintClock(state) {
 }
 
 function scheduleSave(category, value) {
+    if (lastState?.myReady) return;
     clearTimeout(saveTimers[category]);
     saveTimers[category] = setTimeout(async () => {
         try {
@@ -478,7 +490,13 @@ async function onStart() {
 }
 
 async function onReady() {
+    if (lastState?.myReady) return;
+    const ok = window.confirm(
+        'Bitti işaretlenince cevapların kilitlenir ve değiştirilemez. Devam edilsin mi?'
+    );
+    if (!ok) return;
     try {
+        Object.values(saveTimers).forEach((timer) => clearTimeout(timer));
         showToast('');
         render(await api('/api/rooms/ready', { method: 'POST', body: '{}' }));
     } catch (error) {

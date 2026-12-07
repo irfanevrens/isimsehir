@@ -299,6 +299,12 @@ label.stack span,
 
 .field:last-child { border-bottom: 0; }
 
+.field.is-locked input {
+    opacity: 0.72;
+    cursor: not-allowed;
+    background: var(--color-paper-2);
+}
+
 .field input {
     min-height: 2.75rem;
     padding: 0 var(--space-xs);

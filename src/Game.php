@@ -128,6 +128,9 @@ final class Game
         if ($room['status'] !== 'playing' || (int) $room['round_ends_at'] <= time()) {
             throw new GameException('Süre doldu.', 409);
         }
+        if ($this->isRoundReady((int) $room['id'], (int) $room['round_number'], (int) $player['id'])) {
+            throw new GameException('Bitti işaretledikten sonra cevap değiştirilemez.', 409);
+        }
         $this->assertCategory($category);
         $value = $this->cleanAnswer($value);
         $now = time();
@@ -475,6 +478,14 @@ final class Game
                 'UPDATE rounds SET ends_at = ?, stopped_by_player_id = ? WHERE room_id = ? AND round_number = ?'
             )->execute([$now, $stoppedByPlayerId, $roomId, (int) $room['round_number']]);
         }
+    }
+
+    private function isRoundReady(int $roomId, int $roundNumber, int $playerId): bool
+    {
+        return $this->one(
+            'SELECT 1 FROM round_ready WHERE room_id = ? AND round_number = ? AND player_id = ?',
+            [$roomId, $roundNumber, $playerId]
+        ) !== null;
     }
 
     private function readyCount(int $roomId, int $roundNumber): int

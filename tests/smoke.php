@@ -90,6 +90,14 @@ try {
     check($half['room']['status'] === 'playing', 'tek bitti turu bitirmez');
     check($half['myReady'] === true, 'misafir bitti işaretler');
 
+    $locked = false;
+    try {
+        $game->saveAnswer($guestToken, 'plant', 'Salvia');
+    } catch (GameException $e) {
+        $locked = $e->getMessage() === 'Bitti işaretledikten sonra cevap değiştirilemez.';
+    }
+    check($locked, 'bitti sonrası cevap yazılmaz');
+
     $scored = $game->markRoundReady($hostToken);
     check($scored['room']['status'] === 'scoring', 'herkes bitti puanı açar');
     check($scored['room']['roundCloseReason'] === 'all_ready', 'kapanış nedeni herkes bitti');
