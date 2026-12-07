@@ -138,7 +138,11 @@ function paintLobby(state) {
         ]),
         el('div', { class: 'chips', 'data-roster': true }, roster(active)),
         el('div', { class: 'actions' }, lobbyActions(state, active)),
-        el('p', { class: 'hint', 'data-wait': true, text: lobbyHint(state, active) })
+        el('p', {
+            class: state.player.isHost ? 'hint' : 'hint host-note',
+            'data-wait': true,
+            text: lobbyHint(state, active),
+        })
     );
 }
 
@@ -219,7 +223,7 @@ function lobbyActions(state, active) {
 }
 
 function lobbyHint(state, active) {
-    if (!state.player.isHost) return 'Oyunu kurucu başlatır.';
+    if (!state.player.isHost) return 'Oyunu kurucu başlatacak.';
     if (active.length < 2) return 'Başlamak için bir kişi daha gerekir.';
     return 'Herkes hazırsa oyunu başlat.';
 }
