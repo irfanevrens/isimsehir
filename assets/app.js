@@ -110,13 +110,13 @@ function paintGate() {
         el('form', { class: 'panel', onsubmit: onJoin }, [
             el('label', { class: 'stack' }, [
                 el('span', { text: 'Oda kodu' }),
-                el('input', { class: 'paper-input', name: 'code', required: true, minlength: '4', maxlength: '4', value: code, autocapitalize: 'characters' }),
+                el('input', { class: 'paper-input code-input', name: 'code', required: true, minlength: '4', maxlength: '4', value: code, autocapitalize: 'characters', inputmode: 'text' }),
             ]),
             el('label', { class: 'stack' }, [
                 el('span', { text: 'Adın' }),
                 el('input', { class: 'paper-input', name: 'name', required: true, maxlength: '24', autocomplete: 'nickname' }),
             ]),
-            el('button', { class: 'btn', type: 'submit', text: 'Odaya katıl' }),
+            el('button', { class: 'btn btn--outline', type: 'submit', text: 'Odaya katıl' }),
         ])
     );
 }
@@ -139,7 +139,7 @@ function paintLobby(state) {
                 text: 'Oyunu başlat',
                 onclick: onStart,
             }),
-            el('button', { class: 'btn ghost', type: 'button', text: 'Linki kopyala', onclick: () => copyLink(state.room.code) }),
+            el('button', { class: 'btn btn--outline', type: 'button', text: 'Linki kopyala', onclick: () => copyLink(state.room.code) }),
         ]),
         el('p', { class: 'hint', 'data-wait': true, text: active.length < 2 ? 'Başlamak için bir kişi daha gerekir.' : 'Herkes hazırsa kurucu başlatır.' })
     );
@@ -149,15 +149,15 @@ function paintPlay(state) {
     const seconds = liveSeconds(state);
     app.append(
         header(state),
-        el('section', { class: 'stage' }, [
+        el('section', { class: 'stage is-play' }, [
             disc(state.room.letter || '?', seconds / state.room.roundSeconds, seconds <= 10),
-            el('p', { class: 'meta', 'data-timer': true, text: `${seconds} sn` }),
+            el('p', { class: 'timer', 'data-timer': true, text: `${seconds} sn` }),
             el('p', { class: 'phase', text: `Tur ${state.room.roundNumber} · oda ${state.room.code}` }),
         ]),
         el('div', { class: 'fields' }, CATEGORIES.map(([key, label]) => field(state, key, label))),
         el('p', { class: 'hint', text: 'Cevap bu harfle başlamalı. Süre bitince kutular kilitlenir.' }),
-        el('div', { class: 'actions' }, [
-            el('button', { class: 'btn stop', type: 'button', text: 'Dur', onclick: onStop }),
+        el('div', { class: 'actions is-dock' }, [
+            el('button', { class: 'btn btn--coral', type: 'button', text: 'Dur', onclick: onStop }),
         ])
     );
 }
@@ -171,7 +171,7 @@ function paintScore(state) {
             disc(state.room.letter || '?', seconds, false),
             el('p', { class: 'phase', 'data-phase': true, text: phaseText(state) }),
         ]),
-        sheetTable(state),
+        sheetBoard(state),
         el('div', { class: 'actions' }, scoreActions(state, finished))
     );
     sheetSig = JSON.stringify(state.sheet);
@@ -233,7 +233,7 @@ function scoreActions(state, finished) {
         if (!last) {
             actions.push(el('button', { class: 'btn', type: 'button', text: 'Sonraki tur', onclick: onNext }));
         }
-        actions.push(el('button', { class: 'btn ghost', type: 'button', text: 'Oyunu bitir', onclick: onFinish }));
+            actions.push(el('button', { class: 'btn btn--outline', type: 'button', text: 'Oyunu bitir', onclick: onFinish }));
     }
     if (finished) {
         actions.push(el('button', { class: 'btn', type: 'button', text: 'Yeni oda kur', onclick: onLeave }));
@@ -241,38 +241,33 @@ function scoreActions(state, finished) {
     return actions;
 }
 
-function sheetTable(state) {
-    const head = el('tr', {}, [
-        el('th', { class: 'who', text: '' }),
-        ...CATEGORIES.map(([, label]) => el('th', { text: label })),
-        el('th', { text: 'Tur' }),
-        el('th', { text: 'Puan' }),
-    ]);
-    const bodyRows = (state.sheet?.rows || []).map((row) => {
-        const cells = CATEGORIES.map(([key]) => sheetCell(state, row, key));
-        return el('tr', {}, [
-            el('td', { class: 'who', text: row.displayName }),
-            ...cells,
-            el('td', {}, [el('p', { class: 'pts', text: String(row.roundPoints) })]),
-            el('td', {}, [el('p', { class: 'answer', text: String(row.totalPoints) })]),
-        ]);
-    });
-    return el('div', { class: 'sheet-wrap', 'data-sheet': true }, [
-        el('table', { class: 'sheet' }, [el('thead', {}, [head]), el('tbody', {}, bodyRows)]),
+function sheetBoard(state) {
+    return el('div', { class: 'board', 'data-sheet': true }, (state.sheet?.rows || []).map((row) => playerCard(state, row)));
+}
+
+function playerCard(state, row) {
+    const lines = CATEGORIES.map(([key, label]) => answerLine(state, row, key, label));
+    return el('article', { class: 'player-card' }, [
+        el('header', { class: 'player-head' }, [
+            el('h2', { text: row.displayName }),
+            el('p', { class: 'player-score' }, [
+                el('span', { text: `Tur ${row.roundPoints}` }),
+                el('strong', { text: String(row.totalPoints) }),
+            ]),
+        ]),
+        ...lines,
     ]);
 }
 
-function sheetCell(state, row, key) {
+function answerLine(state, row, key, label) {
     const cell = row.cells[key];
     const children = [
-        el('p', { class: 'answer', text: cell.value || '—' }),
-        el('p', { class: 'pts' }, [
-            document.createTextNode(''),
-            el('strong', { text: String(cell.points) }),
-        ]),
+        el('span', { class: 'cat', text: label }),
+        el('span', { class: 'answer', text: cell.value || '—' }),
+        el('span', { class: 'pts', text: String(cell.points) }),
     ];
-    if (cell.invalid) children.push(el('p', { class: 'note', text: 'İtirazlı' }));
-    else if (cell.value && !cell.acceptable) children.push(el('p', { class: 'note', text: 'Harf uymuyor' }));
+    if (cell.invalid) children.push(el('span', { class: 'note', text: 'İtirazlı' }));
+    else if (cell.value && !cell.acceptable) children.push(el('span', { class: 'note', text: 'Harf uymuyor' }));
     if (state.player.isHost && state.room.status === 'scoring' && cell.value) {
         children.push(el('button', {
             class: 'cell-btn',
@@ -281,7 +276,7 @@ function sheetCell(state, row, key) {
             onclick: () => onInvalid(row.playerId, key, !cell.invalid),
         }));
     }
-    return el('td', {}, children);
+    return el('div', { class: 'line' }, children);
 }
 
 function patch(state) {
@@ -301,7 +296,7 @@ function patch(state) {
             const holder = app.querySelector('[data-sheet]');
             const phase = app.querySelector('[data-phase]');
             if (phase) phase.textContent = phaseText(state);
-            if (holder) holder.replaceWith(sheetTable(state));
+            if (holder) holder.replaceWith(sheetBoard(state));
             sheetSig = sig;
         }
     }
