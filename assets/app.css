@@ -415,9 +415,106 @@ label.stack span,
     color: var(--color-ink);
 }
 
+.board-wrap {
+    display: grid;
+    gap: var(--space-sm);
+}
+
 .board {
     display: grid;
     gap: var(--space-sm);
+}
+
+.score-table-wrap {
+    display: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.score-table {
+    width: 100%;
+    min-width: 44rem;
+    border-collapse: collapse;
+    background: var(--color-paper);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    font-size: var(--text-sm);
+}
+
+.score-table th,
+.score-table td {
+    padding: var(--space-2xs) var(--space-xs);
+    border-bottom: 1px solid var(--color-rule);
+    vertical-align: top;
+    text-align: left;
+}
+
+.score-table thead th {
+    background: var(--color-paper-2);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-ink-2);
+    white-space: nowrap;
+}
+
+.score-table tbody th {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.score-table tbody tr:last-child th,
+.score-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.score-table .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.score-table .num.total {
+    color: var(--color-accent-3-deep);
+    font-size: var(--text-md);
+}
+
+.score-cell {
+    min-width: 5.5rem;
+}
+
+.score-cell .answer {
+    display: block;
+    font-weight: 600;
+}
+
+.score-cell .pts {
+    display: inline-block;
+    margin-top: var(--space-3xs);
+    font-family: var(--font-mono);
+    font-weight: 700;
+}
+
+.score-cell .note,
+.score-cell .cell-btn {
+    display: block;
+    margin-top: var(--space-3xs);
+}
+
+.ready-meta {
+    margin: 0;
+    width: 100%;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-ink-2);
+}
+
+.play-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2xs);
 }
 
 .player-card {
@@ -554,6 +651,26 @@ label.stack span,
     .stage.is-score .disc {
         width: 4.5rem;
         height: 4.5rem;
+    }
+
+    .score-table-wrap {
+        display: block;
+    }
+
+    .board--cards {
+        display: none;
+    }
+
+    .play-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .ready-meta {
+        width: 100%;
+        flex-basis: 100%;
     }
 }
 

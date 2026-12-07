@@ -53,3 +53,13 @@ CREATE TABLE IF NOT EXISTS answers (
     CONSTRAINT answers_room_fk FOREIGN KEY (room_id) REFERENCES rooms (id),
     CONSTRAINT answers_player_fk FOREIGN KEY (player_id) REFERENCES players (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS round_ready (
+    room_id BIGINT UNSIGNED NOT NULL,
+    round_number INT UNSIGNED NOT NULL,
+    player_id BIGINT UNSIGNED NOT NULL,
+    finished_at BIGINT NOT NULL,
+    PRIMARY KEY (room_id, round_number, player_id),
+    CONSTRAINT round_ready_room_fk FOREIGN KEY (room_id) REFERENCES rooms (id),
+    CONSTRAINT round_ready_player_fk FOREIGN KEY (player_id) REFERENCES players (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

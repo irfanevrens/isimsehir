@@ -91,25 +91,28 @@ final class Game
         return $this->buildState($playerId);
     }
 
-    public function stop(string $token): array
+    public function markRoundReady(string $token): array
     {
         $player = $this->requirePlayer($token);
         if (!(int) $player['is_active']) {
-            throw new GameException('Ayrılmış oyuncu turu durduramaz.', 403);
+            throw new GameException('Ayrılmış oyuncu turu bitiremez.', 403);
         }
-        $now = time();
         $roomId = (int) $player['room_id'];
-        $updated = $this->pdo->prepare(
-            'UPDATE rooms
-             SET status = ?, round_ends_at = ?, stopped_by_player_id = ?
-             WHERE id = ? AND status = ?'
-        );
-        $updated->execute(['scoring', $now, (int) $player['id'], $roomId, 'playing']);
-        if ($updated->rowCount() > 0) {
-            $room = $this->room($roomId);
-            $this->pdo->prepare(
-                'UPDATE rounds SET ends_at = ?, stopped_by_player_id = ? WHERE room_id = ? AND round_number = ?'
-            )->execute([$now, (int) $player['id'], $roomId, (int) $room['round_number']]);
+        $room = $this->room($roomId);
+        if ($room['status'] !== 'playing') {
+            throw new GameException('Tur oynanırken bitti işaretlenir.', 409);
+        }
+        if ((int) $room['round_ends_at'] <= time()) {
+            throw new GameException('Süre doldu.', 409);
+        }
+        $roundNumber = (int) $room['round_number'];
+        $now = time();
+        $readySql = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? 'INSERT IGNORE INTO round_ready (room_id, round_number, player_id, finished_at) VALUES (?, ?, ?, ?)'
+            : 'INSERT OR IGNORE INTO round_ready (room_id, round_number, player_id, finished_at) VALUES (?, ?, ?, ?)';
+        $this->pdo->prepare($readySql)->execute([$roomId, $roundNumber, (int) $player['id'], $now]);
+        if ($this->readyCount($roomId, $roundNumber) >= $this->activeCount($roomId)) {
+            $this->closeRoundEarly($roomId, null);
         }
         return $this->buildState((int) $player['id']);
     }
@@ -271,6 +274,9 @@ final class Game
             );
             $stoppedBy = $stopper['display_name'] ?? null;
         }
+        $readyIds = $roundNumber > 0
+            ? $this->readyPlayerIds((int) $room['id'], $roundNumber)
+            : [];
         $state = [
             'player' => [
                 'id' => (int) $player['id'],
@@ -286,14 +292,20 @@ final class Game
                 'roundSeconds' => (int) $this->config['round_seconds'],
                 'maxRounds' => (int) $this->config['max_rounds'],
                 'stoppedBy' => $stoppedBy,
+                'roundCloseReason' => $this->roundCloseReason($room, $roundNumber),
+                'readyCount' => count($readyIds),
             ],
-            'players' => array_map(static fn (array $row): array => [
-                'id' => (int) $row['id'],
-                'displayName' => $row['display_name'],
-                'isHost' => (bool) (int) $row['is_host'],
-                'isActive' => (bool) (int) $row['is_active'],
-            ], $players),
+            'players' => array_map(static function (array $row) use ($readyIds): array {
+                return [
+                    'id' => (int) $row['id'],
+                    'displayName' => $row['display_name'],
+                    'isHost' => (bool) (int) $row['is_host'],
+                    'isActive' => (bool) (int) $row['is_active'],
+                    'isReady' => in_array((int) $row['id'], $readyIds, true),
+                ];
+            }, $players),
             'myAnswers' => $myAnswers,
+            'myReady' => in_array($playerId, $readyIds, true),
             'sheet' => null,
         ];
         if (in_array($room['status'], ['scoring', 'finished'], true) && $roundNumber > 0) {
@@ -446,6 +458,56 @@ final class Game
              SET status = ?
              WHERE id = ? AND status = ? AND round_ends_at IS NOT NULL AND round_ends_at <= ?'
         )->execute(['scoring', $roomId, 'playing', time()]);
+    }
+
+    private function closeRoundEarly(int $roomId, ?int $stoppedByPlayerId): void
+    {
+        $now = time();
+        $updated = $this->pdo->prepare(
+            'UPDATE rooms
+             SET status = ?, round_ends_at = ?, stopped_by_player_id = ?
+             WHERE id = ? AND status = ?'
+        );
+        $updated->execute(['scoring', $now, $stoppedByPlayerId, $roomId, 'playing']);
+        if ($updated->rowCount() > 0) {
+            $room = $this->room($roomId);
+            $this->pdo->prepare(
+                'UPDATE rounds SET ends_at = ?, stopped_by_player_id = ? WHERE room_id = ? AND round_number = ?'
+            )->execute([$now, $stoppedByPlayerId, $roomId, (int) $room['round_number']]);
+        }
+    }
+
+    private function readyCount(int $roomId, int $roundNumber): int
+    {
+        return (int) $this->one(
+            'SELECT COUNT(*) AS total FROM round_ready WHERE room_id = ? AND round_number = ?',
+            [$roomId, $roundNumber]
+        )['total'];
+    }
+
+    /** @return list<int> */
+    private function readyPlayerIds(int $roomId, int $roundNumber): array
+    {
+        $rows = $this->all(
+            'SELECT player_id FROM round_ready WHERE room_id = ? AND round_number = ?',
+            [$roomId, $roundNumber]
+        );
+        return array_map(static fn (array $row): int => (int) $row['player_id'], $rows);
+    }
+
+    private function roundCloseReason(array $room, int $roundNumber): ?string
+    {
+        if (!in_array($room['status'], ['scoring', 'finished'], true) || $roundNumber < 1) {
+            return null;
+        }
+        if ($room['stopped_by_player_id'] !== null) {
+            return 'stopped';
+        }
+        $roomId = (int) $room['id'];
+        if ($this->readyCount($roomId, $roundNumber) >= $this->activeCount($roomId)) {
+            return 'all_ready';
+        }
+        return 'time';
     }
 
     private function promoteHost(int $roomId): void

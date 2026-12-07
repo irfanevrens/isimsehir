@@ -21,8 +21,8 @@ if (str_starts_with($path, '/assets/') && is_file($asset)) {
         $types = ['css' => 'text/css', 'js' => 'text/javascript'];
         $ext = pathinfo($real, PATHINFO_EXTENSION);
         if (isset($types[$ext])) {
+            send_asset_headers();
             header('Content-Type: ' . $types[$ext] . '; charset=utf-8');
-            header('Cache-Control: no-cache');
             readfile($real);
             return;
         }
@@ -36,15 +36,40 @@ if (str_starts_with($path, '/api/')) {
 
 if ($path === '/' || $path === '/index.html') {
     header('Content-Type: text/html; charset=utf-8');
-    header('Cache-Control: no-store');
+    header('Cache-Control: no-store, must-revalidate');
+    header('CDN-Cache-Control: no-store');
+    header('Pragma: no-cache');
     $html = file_get_contents(__DIR__ . '/index.html');
     if ($html === false) {
         http_response_code(500);
         echo 'Sayfa okunamadı.';
         return;
     }
-    echo str_replace('{{base}}', request_base(), $html);
+    echo render_page($html);
     return;
+}
+
+function render_page(string $html): string
+{
+    return str_replace(
+        ['{{base}}', '{{asset_css}}', '{{asset_js}}'],
+        [request_base(), asset_url('/assets/app.css'), asset_url('/assets/app.js')],
+        $html
+    );
+}
+
+function asset_url(string $path): string
+{
+    $file = __DIR__ . $path;
+    $version = is_file($file) ? (string) filemtime($file) : '0';
+    return request_base() . $path . '?v=' . rawurlencode($version);
+}
+
+function send_asset_headers(): void
+{
+    header('Cache-Control: no-store, must-revalidate');
+    header('CDN-Cache-Control: no-store');
+    header('Pragma: no-cache');
 }
 
 http_response_code(404);
@@ -65,7 +90,7 @@ function handle_api(string $path): void
             'POST /api/rooms' => $game->createRoom((string) ($body['displayName'] ?? '')),
             'POST /api/rooms/join' => $game->joinRoom((string) ($body['code'] ?? ''), (string) ($body['displayName'] ?? '')),
             'POST /api/rooms/start' => $game->start($token),
-            'POST /api/rooms/stop' => $game->stop($token),
+            'POST /api/rooms/ready' => $game->markRoundReady($token),
             'POST /api/rooms/next' => $game->nextRound($token),
             'POST /api/rooms/finish' => $game->finish($token),
             'POST /api/rooms/leave' => $game->leave($token),

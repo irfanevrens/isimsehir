@@ -86,9 +86,13 @@ try {
     $hidden = $game->stateForToken($hostToken);
     check($hidden['sheet'] === null, 'oyun sırasında kağıt kapalı');
 
-    $scored = $game->stop($guestToken);
-    check($scored['room']['status'] === 'scoring', 'dur puanı açar');
-    check($scored['room']['stoppedBy'] === 'Ali', 'dur diyen görünür');
+    $half = $game->markRoundReady($guestToken);
+    check($half['room']['status'] === 'playing', 'tek bitti turu bitirmez');
+    check($half['myReady'] === true, 'misafir bitti işaretler');
+
+    $scored = $game->markRoundReady($hostToken);
+    check($scored['room']['status'] === 'scoring', 'herkes bitti puanı açar');
+    check($scored['room']['roundCloseReason'] === 'all_ready', 'kapanış nedeni herkes bitti');
     check(cell($scored, $host['player']['id'], 'name')['points'] === 5, 'aynı isim 5 puan');
     check(cell($scored, $guest['player']['id'], 'city')['points'] === 5, 'büyük küçük harf aynı şehir');
     check(cell($scored, $guest['player']['id'], 'country')['points'] === 10, 'tek ülke 10 puan');
@@ -117,7 +121,8 @@ try {
     )->execute(['İ', $host['room']['code']]);
     $game->saveAnswer($hostToken, 'city', 'İstanbul');
     $game->saveAnswer($guestToken, 'city', 'Isparta');
-    $dotted = $game->stop($hostToken);
+    $game->markRoundReady($hostToken);
+    $dotted = $game->markRoundReady($guestToken);
     check(cell($dotted, $host['player']['id'], 'city')['points'] === 10, 'İ ile İstanbul sayılır');
     check(cell($dotted, $guest['player']['id'], 'city')['acceptable'] === false, 'I ile başlayan İ harfinde sayılmaz');
 

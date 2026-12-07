@@ -46,5 +46,15 @@ CREATE TABLE IF NOT EXISTS answers (
     FOREIGN KEY (player_id) REFERENCES players(id)
 );
 
+CREATE TABLE IF NOT EXISTS round_ready (
+    room_id INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    player_id INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL,
+    PRIMARY KEY (room_id, round_number, player_id),
+    FOREIGN KEY (room_id) REFERENCES rooms(id),
+    FOREIGN KEY (player_id) REFERENCES players(id)
+);
+
 CREATE INDEX IF NOT EXISTS players_room_idx ON players (room_id);
 CREATE INDEX IF NOT EXISTS answers_room_round_idx ON answers (room_id, round_number);

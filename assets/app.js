@@ -158,9 +158,7 @@ function paintPlay(state) {
             ]),
         ]),
         el('div', { class: 'fields' }, CATEGORIES.map(([key, label]) => field(state, key, label))),
-        el('div', { class: 'actions is-dock' }, [
-            el('button', { class: 'btn btn--coral', type: 'button', text: 'Dur', onclick: onStop }),
-        ])
+        el('div', { class: 'actions is-dock play-actions' }, playDock(state))
     );
 }
 
@@ -235,9 +233,39 @@ function roster(players) {
     }));
 }
 
+function activePlayers(state) {
+    return state.players.filter((player) => player.isActive);
+}
+
+function readyMeta(state) {
+    const total = activePlayers(state).length;
+    const done = state.room.readyCount ?? 0;
+    if (done <= 0) return 'Kutularını doldurup bitti de.';
+    if (done >= total) return 'Herkes bitti işaretledi.';
+    return `${done}/${total} oyuncu bitti işaretledi.`;
+}
+
+function playDock(state) {
+    const ready = Boolean(state.myReady);
+    return [
+        el('p', { class: 'ready-meta', 'data-ready': true, text: readyMeta(state) }),
+        el('button', {
+            class: 'btn',
+            type: 'button',
+            'data-ready-btn': true,
+            disabled: ready,
+            text: ready ? 'Bitti işaretlendi' : 'Bitti',
+            onclick: onReady,
+        }),
+    ];
+}
+
 function phaseText(state) {
     if (state.room.status === 'finished') return winnerText(state);
-    if (state.room.stoppedBy) return `${state.room.stoppedBy} dur dedi.`;
+    if (state.room.roundCloseReason === 'all_ready') return 'Herkes bitti işaretledi.';
+    if (state.room.roundCloseReason === 'stopped' && state.room.stoppedBy) {
+        return `${state.room.stoppedBy} dur dedi.`;
+    }
     return 'Süre doldu.';
 }
 
@@ -267,7 +295,52 @@ function scoreActions(state, finished) {
 }
 
 function sheetBoard(state) {
-    return el('div', { class: 'board', 'data-sheet': true }, (state.sheet?.rows || []).map((row) => playerCard(state, row)));
+    const rows = state.sheet?.rows || [];
+    return el('div', { class: 'board-wrap', 'data-sheet': true }, [
+        scoreTable(state, rows),
+        el('div', { class: 'board board--cards' }, rows.map((row) => playerCard(state, row))),
+    ]);
+}
+
+function scoreTable(state, rows) {
+    const head = el('thead', {}, [
+        el('tr', {}, [
+            el('th', { text: 'Oyuncu', scope: 'col' }),
+            ...CATEGORIES.map(([, label]) => el('th', { text: label, scope: 'col' })),
+            el('th', { text: 'Tur', scope: 'col' }),
+            el('th', { text: 'Toplam', scope: 'col' }),
+        ]),
+    ]);
+    const body = el('tbody', {}, rows.map((row) => scoreRow(state, row)));
+    return el('div', { class: 'score-table-wrap' }, [
+        el('table', { class: 'score-table' }, [head, body]),
+    ]);
+}
+
+function scoreRow(state, row) {
+    return el('tr', {}, [
+        el('th', { scope: 'row', text: row.displayName }),
+        ...CATEGORIES.map(([key]) => scoreCell(state, row, key)),
+        el('td', { class: 'num', text: String(row.roundPoints) }),
+        el('td', { class: 'num total', text: String(row.totalPoints) }),
+    ]);
+}
+
+function scoreCell(state, row, key) {
+    const cell = row.cells[key];
+    const bits = [el('span', { class: 'answer', text: cell.value || '—' })];
+    if (cell.invalid) bits.push(el('span', { class: 'note', text: 'İtirazlı' }));
+    else if (cell.value && !cell.acceptable) bits.push(el('span', { class: 'note', text: 'Harf uymuyor' }));
+    bits.push(el('span', { class: 'pts', text: String(cell.points) }));
+    if (state.player.isHost && state.room.status === 'scoring' && cell.value) {
+        bits.push(el('button', {
+            class: 'cell-btn',
+            type: 'button',
+            text: cell.invalid ? 'Geri al' : 'Geçersiz',
+            onclick: () => onInvalid(row.playerId, key, !cell.invalid),
+        }));
+    }
+    return el('td', { class: 'score-cell' }, bits);
 }
 
 function playerCard(state, row) {
@@ -315,6 +388,7 @@ function patch(state) {
         if (wait) wait.textContent = lobbyHint(state, active);
     }
     paintClock(state);
+    patchPlayReady(state);
     if (state.sheet) {
         const sig = JSON.stringify(state.sheet);
         if (sig !== sheetSig) {
@@ -324,6 +398,17 @@ function patch(state) {
             if (holder) holder.replaceWith(sheetBoard(state));
             sheetSig = sig;
         }
+    }
+}
+
+function patchPlayReady(state) {
+    if (!state.player || state.room.status !== 'playing') return;
+    const meta = app.querySelector('[data-ready]');
+    const button = app.querySelector('[data-ready-btn]');
+    if (meta) meta.textContent = readyMeta(state);
+    if (button) {
+        button.disabled = Boolean(state.myReady);
+        button.textContent = state.myReady ? 'Bitti işaretlendi' : 'Bitti';
     }
 }
 
@@ -392,10 +477,10 @@ async function onStart() {
     }
 }
 
-async function onStop() {
+async function onReady() {
     try {
         showToast('');
-        render(await api('/api/rooms/stop', { method: 'POST', body: '{}' }));
+        render(await api('/api/rooms/ready', { method: 'POST', body: '{}' }));
     } catch (error) {
         showToast(error.message);
     }
