@@ -45,7 +45,7 @@ function cell(array $state, int $playerId, string $category): array
 try {
     $host = $game->createRoom('Fatma');
     check($host['room']['status'] === 'lobby', 'oda lobi olarak açılır');
-    check(strlen($host['room']['code']) === 4, 'kod 4 karakter');
+    check(preg_match('/^\d{4}$/', $host['room']['code']) === 1, 'kod 4 rakam');
     $hostToken = tokenOf($pdo, $host['player']['id']);
 
     $failed = false;
@@ -59,6 +59,14 @@ try {
     $guest = $game->joinRoom($host['room']['code'], 'Ali');
     $guestToken = tokenOf($pdo, $guest['player']['id']);
     check(count($guest['players']) === 2, 'ikinci oyuncu katılır');
+
+    $guestBlocked = false;
+    try {
+        $game->start($guestToken);
+    } catch (GameException $e) {
+        $guestBlocked = $e->getMessage() === 'Bunu yalnızca kurucu yapabilir.';
+    }
+    check($guestBlocked, 'katılan oyuncu oyunu başlatamaz');
 
     $playing = $game->start($hostToken);
     check($playing['room']['status'] === 'playing', 'kurucu turu başlatır');

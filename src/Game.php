@@ -12,7 +12,6 @@ final class Game
         'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
     ];
 
-    private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     private const UNIQUE_POINTS = 10;
     private const SHARED_POINTS = 5;
 
@@ -538,9 +537,9 @@ final class Game
 
     private function cleanCode(string $code): string
     {
-        $code = mb_strtoupper(trim($code), 'UTF-8');
-        if (preg_match('/^[A-Z2-9]{4}$/', $code) !== 1) {
-            throw new GameException('Oda kodu 4 karakter olmalı.', 422);
+        $code = trim($code);
+        if (preg_match('/^\d{4}$/', $code) !== 1) {
+            throw new GameException('Oda kodu 4 rakam olmalı.', 422);
         }
         return $code;
     }
@@ -557,12 +556,10 @@ final class Game
 
     private function uniqueCode(): string
     {
-        $alphabet = self::CODE_ALPHABET;
-        $max = strlen($alphabet) - 1;
-        for ($attempt = 0; $attempt < 8; $attempt++) {
+        for ($attempt = 0; $attempt < 12; $attempt++) {
             $code = '';
             for ($i = 0; $i < 4; $i++) {
-                $code .= $alphabet[random_int(0, $max)];
+                $code .= (string) random_int(0, 9);
             }
             if ($this->one('SELECT id FROM rooms WHERE code = ?', [$code]) === null) {
                 return $code;

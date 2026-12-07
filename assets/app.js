@@ -117,7 +117,7 @@ function paintGate() {
         el('form', { class: 'panel', onsubmit: onJoin }, [
             el('label', { class: 'stack' }, [
                 el('span', { text: 'Oda kodu' }),
-                el('input', { class: 'paper-input code-input', name: 'code', required: true, minlength: '4', maxlength: '4', value: code, autocapitalize: 'characters', inputmode: 'text' }),
+                el('input', { class: 'paper-input code-input', name: 'code', required: true, minlength: '4', maxlength: '4', inputmode: 'numeric', pattern: '[0-9]{4}', value: code, autocomplete: 'off' }),
             ]),
             el('label', { class: 'stack' }, [
                 el('span', { text: 'Adın' }),
@@ -137,18 +137,8 @@ function paintLobby(state) {
             el('p', { class: 'meta', text: 'Bu kodu arkadaşlarına gönder.' }),
         ]),
         el('div', { class: 'chips', 'data-roster': true }, roster(active)),
-        el('div', { class: 'actions' }, [
-            el('button', {
-                class: 'btn',
-                type: 'button',
-                'data-start': true,
-                disabled: active.length < 2,
-                text: 'Oyunu başlat',
-                onclick: onStart,
-            }),
-            el('button', { class: 'btn btn--outline', type: 'button', text: 'Linki kopyala', onclick: () => copyLink(state.room.code) }),
-        ]),
-        el('p', { class: 'hint', 'data-wait': true, text: active.length < 2 ? 'Başlamak için bir kişi daha gerekir.' : 'Herkes hazırsa kurucu başlatır.' })
+        el('div', { class: 'actions' }, lobbyActions(state, active)),
+        el('p', { class: 'hint', 'data-wait': true, text: lobbyHint(state, active) })
     );
 }
 
@@ -209,6 +199,29 @@ function field(state, key, label) {
     });
     input.addEventListener('input', () => scheduleSave(key, input.value));
     return el('label', { class: 'field' }, [el('span', { text: label }), input]);
+}
+
+function lobbyActions(state, active) {
+    const actions = [
+        el('button', { class: 'btn btn--outline', type: 'button', text: 'Linki kopyala', onclick: () => copyLink(state.room.code) }),
+    ];
+    if (state.player.isHost) {
+        actions.unshift(el('button', {
+            class: 'btn',
+            type: 'button',
+            'data-start': true,
+            disabled: active.length < 2,
+            text: 'Oyunu başlat',
+            onclick: onStart,
+        }));
+    }
+    return actions;
+}
+
+function lobbyHint(state, active) {
+    if (!state.player.isHost) return 'Oyunu kurucu başlatır.';
+    if (active.length < 2) return 'Başlamak için bir kişi daha gerekir.';
+    return 'Herkes hazırsa oyunu başlat.';
 }
 
 function roster(players) {
@@ -295,7 +308,7 @@ function patch(state) {
         const start = app.querySelector('[data-start]');
         const wait = app.querySelector('[data-wait]');
         if (start) start.disabled = active.length < 2;
-        if (wait) wait.textContent = active.length < 2 ? 'Başlamak için bir kişi daha gerekir.' : 'Herkes hazırsa kurucu başlatır.';
+        if (wait) wait.textContent = lobbyHint(state, active);
     }
     paintClock(state);
     if (state.sheet) {
