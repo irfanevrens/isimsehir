@@ -1,0 +1,11 @@
+RewriteEngine On
+RewriteRule ^(src|schema|data|tests)(/|$) - [F,L]
+RewriteRule ^config\.php$ - [F,L]
+RewriteCond %{REQUEST_URI} !/assets/ [NC]
+RewriteRule ^ index.php [L]
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
